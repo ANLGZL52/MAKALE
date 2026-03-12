@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>İnteraktif İl Haritası – OOF R², A/B/C, Özellik Önemi</title>
+  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    #map { width: 100%; height: calc(100vh - 52px); position: relative; }
+    .leaflet-popup-content { margin: 10px 14px; min-width: 180px; font-size: 13px; }
+    .leaflet-control-layers { font-size: 12px; }
+    .site-header--compact .inner { padding: 0.5rem 1rem; }
+    .title-bar {
+      position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
+      z-index: 1000; background: rgba(255,255,255,0.96); padding: 8px 16px;
+      border-radius: 8px; box-shadow: 0 2px 10px rgba(15,23,42,0.12);
+      font-size: 14px; font-weight: 600; color: #0f172a;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    .legend-panel {
+      position: absolute; bottom: 30px; right: 10px; z-index: 1000;
+      background: rgba(255,255,255,0.96); padding: 10px 12px; border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(15,23,42,0.12); font-size: 11px; min-width: 140px;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    .legend-panel h4 { margin: 0 0 6px; font-size: 12px; }
+    .legend-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .legend-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+    /* OOF R²: statik haritayla aynı dikey renk cubugu (yesil alt -> kirmizi ust) */
+    .legend-oof-wrap { display: flex; align-items: stretch; gap: 8px; margin-top: 4px; }
+    .legend-oof-bar {
+      width: 14px; min-height: 120px; border-radius: 4px;
+      background: linear-gradient(to top,
+        #006837 0%, #66bd63 18%, #fee08b 36%, #fdae61 45%, #f46d43 55%, #e34a33 64%, #d73027 73%, #a50026 100%);
+    }
+    .legend-oof-labels {
+      display: flex; flex-direction: column; justify-content: space-between;
+      font-size: 10px; color: #475569; line-height: 1.2;
+      min-height: 120px;
+    }
+    /* A/B/C: statik haritayla ayni lejand (yatay, 3 kutu) */
+    .legend-abc-wrap { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 6px; align-items: flex-start; }
+    .legend-abc-item { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #334155; line-height: 1.3; max-width: 280px; }
+    .legend-abc-swatch { width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.12); }
+    .data-error-msg {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      z-index: 2000; background: #fff; padding: 1.25rem 1.5rem; border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2); max-width: 400px; font-size: 13px;
+      line-height: 1.55; color: #334155; display: none;
+      border: 1px solid #e2e8f0;
+    }
+    .data-error-msg strong { display: block; margin-bottom: 0.5rem; color: #0f172a; font-size: 15px; }
+    .data-error-msg code { background: #f1f5f9; padding: 0.2em 0.5em; border-radius: 4px; font-size: 12px; }
+    .pie-icon { background: none !important; border: none !important; }
+  </style>
+</head>
+<body>
+  <header class="site-header site-header--compact">
+    <div class="inner">
+      <div class="brand"><a href="index.html">İl / İlçe GDP Analiz</a></div>
+      <nav>
+        <a href="index.html">Ana sayfa</a>
+      </nav>
+    </div>
+  </header>
+  <div class="title-bar" id="titleBar">İnteraktif harita – katman seçin</div>
+  <div id="map">
+    <div id="dataError" class="data-error-msg" style="display:none;"></div>
+  </div>
+  <div class="legend-panel" id="legendPanel" style="display:none;"></div>
+
+  <script>
+(function () {
+  var map = L.map("map").setView([39.0, 35.0], 5.5);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "© OpenStreetMap"
+  }).addTo(map);
+
+  var FEATURES = ["NDVI", "NTL", "SENT1", "SENT5", "POPULATION", "SURFACE"];
+  var layers = {};
+  var layerControl = L.control.layers(null, null, { collapsed: false }).addTo(map);
+
+  function getInitialLayer() {
+    var p = new URLSearchParams(window.location.search);
+    var layer = p.get("layer");
+    if (layer === "oof") return "oof";
+    if (layer === "abc" || layer === "class") return "abc";
+    if (layer === "importance-pie" || layer === "pasta") return "importance-pie";
+    return "oof";
+  }
+
+  var PIE_COLORS = ["#2ecc71", "#e67e22", "#8e44ad", "#8B4513", "#3498db", "#c0392b"];
+  function getCentroid(geom) {
+    if (!geom || !geom.coordinates) return null;
+    var coords = geom.type === "Polygon" ? geom.coordinates[0] : (geom.coordinates[0] && geom.coordinates[0][0]) ? geom.coordinates[0][0] : geom.coordinates[0];
+    if (!coords || coords.length === 0) return null;
+    var sumLat = 0, sumLon = 0, n = 0;
+    for (var i = 0; i < coords.length; i++) {
+      sumLon += coords[i][0];
+      sumLat += coords[i][1];
+      n++;
+    }
+    return n ? [sumLat / n, sumLon / n] : null;
+  }
+  function buildPieSvgSimple(props, size) {
+    size = size || 28;
+    var values = FEATURES.map(function (f) { return Math.max(0, parseFloat(props[f]) || 0); });
+    var total = values.reduce(function (a, b) { return a + b; }, 0);
+    if (total <= 0) { values = [1,0,0,0,0,0]; total = 1; }
+    var paths = [];
+    var start = -0.25;
+    for (var i = 0; i < 6; i++) {
+      var pct = values[i] / total;
+      if (pct < 0.001) continue;
+      var end = start + pct;
+      var x1 = 50 + 45 * Math.cos(2 * Math.PI * start);
+      var y1 = 50 + 45 * Math.sin(2 * Math.PI * start);
+      var x2 = 50 + 45 * Math.cos(2 * Math.PI * end);
+      var y2 = 50 + 45 * Math.sin(2 * Math.PI * end);
+      var large = pct > 0.5 ? 1 : 0;
+      paths.push("<path fill=\"" + PIE_COLORS[i] + "\" d=\"M50,50 L" + x1.toFixed(2) + "," + y1.toFixed(2) + " A45,45 0 " + large + ",1 " + x2.toFixed(2) + "," + y2.toFixed(2) + " Z\"/>");
+      start = end;
+    }
+    if (paths.length === 0) paths.push("<circle cx=\"50\" cy=\"50\" r=\"45\" fill=\"#ccc\"/>");
+    return "<svg width=\"" + size + "\" height=\"" + size + "\" viewBox=\"0 0 100 100\">" +
+      "<circle cx=\"50\" cy=\"50\" r=\"45\" fill=\"#fff\" stroke=\"#333\" stroke-width=\"1.5\"/>" +
+      paths.join("") + "</svg>";
+  }
+
+  // Statik haritayla ayni OOF R² renk olcegi: -100 (koyu yesil) -> 1.0 (kirmizi)
+  var OOF_BREAKS = [-100, -0.3, 0, 0.2, 0.4, 0.6, 0.7, 1.0];
+  var OOF_COLORS = ["#006837", "#66bd63", "#fee08b", "#fdae61", "#f46d43", "#e34a33", "#d73027", "#a50026"];
+
+  function oofColor(v) {
+    if (v === null || v === undefined || isNaN(v)) return "#b0b0b0";
+    v = parseFloat(v);
+    if (v <= OOF_BREAKS[0]) return OOF_COLORS[0];
+    if (v >= OOF_BREAKS[OOF_BREAKS.length - 1]) return OOF_COLORS[OOF_COLORS.length - 1];
+    for (var i = 0; i < OOF_BREAKS.length - 1; i++) {
+      if (v >= OOF_BREAKS[i] && v <= OOF_BREAKS[i + 1]) {
+        var t = (v - OOF_BREAKS[i]) / (OOF_BREAKS[i + 1] - OOF_BREAKS[i]);
+        return interpolateHex(OOF_COLORS[i], OOF_COLORS[i + 1], t);
+      }
+    }
+    return OOF_COLORS[OOF_COLORS.length - 1];
+  }
+
+  function interpolateHex(a, b, t) {
+    var ah = parseInt(a.slice(1), 16), ar = ah >> 16, ag = (ah >> 8) & 0xff, ab = ah & 0xff;
+    var bh = parseInt(b.slice(1), 16), br = bh >> 16, bg = (bh >> 8) & 0xff, bb = bh & 0xff;
+    var r = Math.round(ar + (br - ar) * t);
+    var g = Math.round(ag + (bg - ag) * t);
+    var b_ = Math.round(ab + (bb - ab) * t);
+    return "#" + (1 << 24 | r << 16 | g << 8 | b_).toString(16).slice(1);
+  }
+
+  function styleOof(props) {
+    var v = props && props.OOF_R2 != null ? parseFloat(props.OOF_R2) : NaN;
+    return {
+      fillColor: oofColor(isNaN(v) ? null : v),
+      weight: 0.8,
+      opacity: 1,
+      fillOpacity: 0.85,
+      color: "#9ca3af"
+    };
+  }
+
+  // Statik haritayla ayni renkler: A = sari, B = teal, C = koyu mor
+  var CLASS_COLORS = { A: "#F2C744", B: "#14b8a6", C: "#4c1d95" };
+  function getClassFromProps(props) {
+    if (!props) return "";
+    var raw = props.CLASS != null ? props.CLASS : props.class;
+    if (raw == null || raw === "") return "";
+    var s = String(raw).trim();
+    return (s.length && "ABC".indexOf(s[0].toUpperCase()) >= 0) ? s[0].toUpperCase() : s;
+  }
+  function styleClass(props) {
+    var c = getClassFromProps(props);
+    return {
+      fillColor: CLASS_COLORS[c] || "#b0b0b0",
+      weight: 0.8,
+      opacity: 1,
+      fillOpacity: 0.85,
+      color: "#9ca3af"
+    };
+  }
+
+  var IMP_COLORS = ["#2ecc71", "#e67e22", "#3498db", "#8e44ad", "#1abc9c", "#c0392b"];
+  function styleImportance(props) {
+    var feat = window._importanceFeature || "";
+    if (feat && props[feat] != null) {
+      var v = Math.max(0, Math.min(1, parseFloat(props[feat]) || 0));
+      var r = Math.round(254 - v * 39);
+      var g = Math.round(224 - v * 176);
+      var b = Math.round(139 - v * 100);
+      var fill = "rgb(" + r + "," + g + "," + b + ")";
+      return { fillColor: fill, weight: 0.8, opacity: 1, fillOpacity: 0.85, color: "#9ca3af" };
+    }
+    var names = FEATURES.filter(function (f) { return props && props[f] != null; });
+    if (names.length === 0) return { fillColor: "#aaa", weight: 0.8, opacity: 1, fillOpacity: 0.6, color: "#9ca3af" };
+    var idx = 0, maxV = 0;
+    names.forEach(function (f, i) {
+      var v = parseFloat(props[f]) || 0;
+      if (v > maxV) { maxV = v; idx = i; }
+    });
+    return { fillColor: IMP_COLORS[idx % IMP_COLORS.length], weight: 0.8, opacity: 1, fillOpacity: 0.85, color: "#9ca3af" };
+  }
+
+  function popupOof(props) {
+    var name = (props && props.adm1_name) || (props && props.IL) || "—";
+    var oof = props && props.OOF_R2 != null ? Number(props.OOF_R2).toFixed(3) : "—";
+    return "<b>" + name + "</b><br>OOF R²: " + oof;
+  }
+  function popupClass(props) {
+    var name = (props && (props.adm1_name || props.IL)) || "—";
+    var cls = getClassFromProps(props) || (props && (props.CLASS || props.class));
+    if (cls == null || cls === "") cls = "—";
+    return "<b>" + name + "</b><br>Sınıf: " + cls;
+  }
+  function popupImportance(props) {
+    if (!props) return "—";
+    var name = props.adm1_name || props.IL || "—";
+    var html = "<b>" + name + "</b><br>";
+    FEATURES.forEach(function (f) {
+      if (props[f] != null) {
+        var v = parseFloat(props[f]);
+        if (!isNaN(v)) html += f + ": " + (v * 100).toFixed(1) + "%<br>";
+      }
+    });
+    return html;
+  }
+
+  var initialLayer = getInitialLayer();
+  var DATA_VERSION = "v=5";
+  var dataErrorEl = document.getElementById("dataError");
+
+  function showDataError(errorsOrReason) {
+    if (!dataErrorEl) return;
+    var detail = "";
+    if (typeof errorsOrReason === "string") detail = errorsOrReason;
+    else if (errorsOrReason && errorsOrReason.length > 0) detail = "Yüklenemeyen: " + errorsOrReason.join(", ");
+    dataErrorEl.innerHTML = "<strong>Harita verileri yüklenemedi</strong>" +
+      " OOF R², sınıflama ve önem katmanları görünmüyor.<br><br>" +
+      "<b>Chrome / tarayıcı için:</b><br>" +
+      "1) Sayfayı file:// ile değil, sunucu veya canlı site adresi üzerinden açın.<br>" +
+      "2) Yerel test için: <code>cd web</code> ardından <code>python -m http.server 8888</code>; tarayıcıda <code>http://localhost:8888</code>.<br>" +
+      "3) Gerekirse Ctrl+Shift+R ile önbelleği temizleyip yenileyin.<br><br>" +
+      (detail ? "<small>" + detail + "</small>" : "");
+    dataErrorEl.style.display = "block";
+  }
+
+  function checkOriginAndShowError() {
+    var isFile = typeof window !== "undefined" && window.location && window.location.protocol === "file:";
+    if (isFile && dataErrorEl) {
+      dataErrorEl.innerHTML = "<strong>Yanlış açılış</strong><br><br>" +
+        "Bu sayfa dosya olarak (file://) açılmış. Veriler yüklenmez.<br><br>" +
+        "Lütfen sayfayı bir sunucu üzerinden açın: yerelde <code>python -m http.server 8888</code> (web klasöründen) veya canlı sitede domain adresini kullanın.";
+      dataErrorEl.style.display = "block";
+      return true;
+    }
+    return false;
+  }
+
+  var loadErrors = [];
+  var wrongOrigin = checkOriginAndShowError();
+
+  function addGeoJson(url, styleFn, popupFn, key, label) {
+    if (wrongOrigin) return;
+    var fullUrl = url + (url.indexOf("?") >= 0 ? "&" : "?") + DATA_VERSION;
+    fetch(fullUrl)
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status + " " + r.statusText);
+        return r.json();
+      })
+      .then(function (geojson) {
+        var features = geojson && geojson.features;
+        if (!features || features.length === 0) throw new Error("Bos veri");
+        var layer = L.geoJSON(geojson, {
+          style: function (f) { return styleFn(f.properties || {}); },
+          onEachFeature: function (f, l) { l.bindPopup(popupFn(f.properties || {})); }
+        });
+        layers[key] = layer;
+        layerControl.addOverlay(layer, label);
+        if (key === initialLayer) {
+          map.addLayer(layer);
+          showLegend(initialLayer);
+        }
+        return layer;
+      })
+      .catch(function (err) {
+        console.warn(label + " yuklenemedi: " + url, err);
+        loadErrors.push(label);
+        showDataError(loadErrors);
+      });
+  }
+
+  addGeoJson("data/il_oof.geojson", styleOof, popupOof, "oof", "OOF R² (Grouped CV)");
+  addGeoJson("data/il_class.geojson", styleClass, popupClass, "abc", "A/B/C sınıf");
+
+  function addImportancePieLayer() {
+    if (wrongOrigin) return;
+    var fullUrl = "data/il_importance.geojson?" + DATA_VERSION;
+    fetch(fullUrl)
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (geojson) {
+        var features = geojson && geojson.features;
+        if (!features || features.length === 0) throw new Error("Bos veri");
+        var group = L.layerGroup();
+        features.forEach(function (f) {
+          var props = f.properties || {};
+          var centroid = getCentroid(f.geometry);
+          if (!centroid) return;
+          var lat = centroid[0], lng = centroid[1];
+          var svg = buildPieSvgSimple(props, 32);
+          var name = props.adm1_name || props.IL || "";
+          var popupHtml = "<b>" + name + "</b><br>";
+          FEATURES.forEach(function (feat) {
+            var v = parseFloat(props[feat]);
+            if (!isNaN(v)) popupHtml += feat + ": " + (v * 100).toFixed(1) + "%<br>";
+          });
+          var icon = L.divIcon({
+            html: svg,
+            className: "pie-icon",
+            iconSize: [32, 32],
+            iconAnchor: [16, 16]
+          });
+          var m = L.marker([lat, lng], { icon: icon });
+          m.bindPopup(popupHtml);
+          group.addLayer(m);
+        });
+        layers["importance-pie"] = group;
+        layerControl.addOverlay(group, "İl özellik önemi (pasta)");
+        if (initialLayer === "importance-pie") {
+          map.addLayer(group);
+          showLegend("importance-pie");
+        }
+      })
+      .catch(function (err) {
+        console.warn("Pasta katmani yuklenemedi", err);
+        loadErrors.push("Pasta");
+        showDataError(loadErrors);
+      });
+  }
+  addImportancePieLayer();
+
+  function showLegend(layerKey) {
+    var panel = document.getElementById("legendPanel");
+    var titleBar = document.getElementById("titleBar");
+    if (layerKey === "oof") {
+      titleBar.textContent = "Province OOF R² (Grouped CV) — Selected model: Random Forest";
+      panel.style.display = "block";
+      panel.style.minWidth = "";
+      panel.innerHTML = "<h4>OOF R²</h4><div class='legend-oof-wrap'>" +
+        "<div class='legend-oof-bar'></div>" +
+        "<div class='legend-oof-labels'>" +
+        "<span>1.0</span><span>0.7</span><span>0.6</span><span>0.4</span><span>0.2</span><span>-0.0</span><span>-0.3</span><span>-1e+02</span>" +
+        "</div></div>";
+    } else if (layerKey === "abc") {
+      titleBar.textContent = "Province Performance Classes (A/B/C) — Selected model: Random Forest";
+      panel.style.display = "block";
+      panel.style.minWidth = "320px";
+      panel.innerHTML = "<h4>Sınıf</h4>" +
+        "<div class='legend-abc-wrap'>" +
+        "<div class='legend-abc-item'><span class='legend-abc-swatch' style='background:#F2C744'></span> A | Use as is</div>" +
+        "<div class='legend-abc-item'><span class='legend-abc-swatch' style='background:#14b8a6'></span> B | Moderate regularization λ=0.2, γ=0.2, cap/floor 5-95p</div>" +
+        "<div class='legend-abc-item'><span class='legend-abc-swatch' style='background:#4c1d95'></span> C | Strong regularization λ=0.5, γ=0.4, cap/floor 10-90p</div>" +
+        "</div>";
+    } else if (layerKey === "importance-pie") {
+      titleBar.textContent = "Türkiye — İl bazlı 6 özelliğin önem payı (pasta)";
+      panel.style.display = "block";
+      panel.style.minWidth = "";
+      panel.innerHTML = "<h4>Özellik</h4>" +
+        "<div class='legend-row'><span class='legend-swatch' style='background:#2ecc71'></span> NDVI</div>" +
+        "<div class='legend-row'><span class='legend-swatch' style='background:#e67e22'></span> NTL</div>" +
+        "<div class='legend-row'><span class='legend-swatch' style='background:#8e44ad'></span> SENT1</div>" +
+        "<div class='legend-row'><span class='legend-swatch' style='background:#8B4513'></span> SENT5</div>" +
+        "<div class='legend-row'><span class='legend-swatch' style='background:#3498db'></span> POPULATION</div>" +
+        "<div class='legend-row'><span class='legend-swatch' style='background:#c0392b'></span> SURFACE</div>";
+    } else {
+      panel.style.display = "none";
+      panel.style.minWidth = "";
+      titleBar.textContent = "İnteraktif harita – katman seçin";
+    }
+  }
+
+  layerControl.on("baselayerchange", function (e) {});
+  map.on("overlayadd", function (e) {
+    var key = e.name === "OOF R² (Grouped CV)" ? "oof" : e.name === "A/B/C sınıf" ? "abc" : "importance-pie";
+    showLegend(key);
+  });
+  map.on("overlayremove", function (e) {
+    var keys = ["oof", "abc", "importance-pie"].filter(function (k) { return layers[k] && map.hasLayer(layers[k]); });
+    showLegend(keys.length ? keys[keys.length - 1] : null);
+  });
+})();
+  </script>
+</body>
+</html>

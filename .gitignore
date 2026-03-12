@@ -1,0 +1,43 @@
+# ============================================
+# Sadece web sitesi icin gerekli dosyalar Git'e gider.
+# Toplam boyut ~86 MB; tek dosya 100 MB altinda kalir.
+# ============================================
+
+# --- Veri kaynaklari (buyuk, web'de kullanilmiyor) ---
+*.xlsx
+*.xls
+*.shp
+*.dbf
+*.shx
+*.prj
+*.cpg
+
+# --- Zip, dokuman, gecici ---
+*.zip
+*.docx
+*.tsv
+makale_metin_cikti.txt
+R_8_extracted.txt
+
+# --- Python: sadece export_geojson_for_web.py takip edilir ---
+*.py
+!export_geojson_for_web.py
+
+# --- IDE / cache ---
+.idea/
+__pycache__/
+*.pyc
+*.pyo
+.Python
+catboost_info/
+
+# --- Opsiyonel: yerel Excel/shp yollari ---
+.env
+.env.local
+
+# --- Web disi diger dosyalar (web/ her zaman dahil) ---
+# Asagidaki varsa ve repo'da istemiyorsaniz acin:
+# il_ilce_6algoritma_LOG_YOK_excel_aynen.py
+# il-il-summary.py
+# streamlit_yeni.py
+# SON GDP HARİTA.py
