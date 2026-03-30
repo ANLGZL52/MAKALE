@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feature-importance composition (province level) — Stacked bar</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/lang.js?v=1" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+  <style>
+    .chart-wrap { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+    .chart-wrap h1 { font-size: 1.25rem; margin-bottom: 0.5rem; }
+    .chart-wrap p { color: var(--text-muted, #64748b); font-size: 0.9rem; margin-bottom: 1rem; }
+    #barChart { max-height: 3200px; }
+    .back-link { display: inline-block; margin-bottom: 1rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="chart-wrap">
+    <a href="index.en.html#ozellik-onemi" class="back-link">← Back to feature-importance section</a>
+    <span class="lang-switch" style="margin-left:0.5rem;border-left:none;padding-left:0;" aria-label="Language selection">
+      <a href="ozellik_onem_cubuk.html" data-lang="tr">TR</a>
+      <span class="sep">|</span>
+      <a href="ozellik_onem_cubuk.en.html" data-lang="en">EN</a>
+    </span>
+    <h1>Feature-importance composition (province level) — Stacked, normalized</h1>
+    <p>Six feature shares per province (sum to 1). Hover to see values. Selected model: Random Forest.</p>
+    <canvas id="barChart"></canvas>
+  </div>
+
+  <script>
+(function () {
+  var DATA_URL = "data/il_importance.geojson?v=5";
+  var FEATURES = ["NDVI", "NTL", "SENT1", "SENT5", "POPULATION", "SURFACE"];
+  var COLORS = ["#2ecc71", "#e67e22", "#8e44ad", "#8B4513", "#3498db", "#c0392b"];
+
+  fetch(DATA_URL)
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (geojson) {
+      var features = geojson.features || [];
+      var labels = [];
+      var datasets = FEATURES.map(function (f, i) {
+        return { label: f, data: [], backgroundColor: COLORS[i], borderWidth: 0 };
+      });
+      features.forEach(function (feat) {
+        var p = feat.properties || {};
+        labels.push(p.adm1_name || p.IL || "");
+        FEATURES.forEach(function (f, i) {
+          var v = parseFloat(p[f]);
+          datasets[i].data.push(isNaN(v) ? 0 : v);
+        });
+      });
+      var ctx = document.getElementById("barChart").getContext("2d");
+      new Chart(ctx, {
+        type: "bar",
+        data: { labels: labels, datasets: datasets },
+        options: {
+          indexAxis: "y",
+          scales: {
+            x: { stacked: true, max: 1, title: { display: true, text: "Share of importance (per province)" } },
+            y: { stacked: true, ticks: { font: { size: 10 } } }
+          },
+          plugins: {
+            legend: { position: "bottom" },
+            tooltip: {
+              callbacks: {
+                title: function (items) { return items[0] && labels[items[0].dataIndex] ? labels[items[0].dataIndex] : ""; },
+                afterBody: function (items) {
+                  if (!items.length) return "";
+                  var idx = items[0].dataIndex;
+                  var line = [];
+                  FEATURES.forEach(function (f, i) {
+                    var v = datasets[i].data[idx];
+                    if (v > 0) line.push(f + ": " + (v * 100).toFixed(1) + "%");
+                  });
+                  return line.join("\n");
+                }
+              }
+            }
+          },
+          maintainAspectRatio: false,
+          resizeDelay: 50
+        }
+      });
+    })
+    .catch(function () {
+      document.querySelector(".chart-wrap").innerHTML += "<p style='color:#b91c1c'>Data could not be loaded. Open via http/https (do not use file://).</p>";
+    });
+})();
+  </script>
+</body>
+</html>
+

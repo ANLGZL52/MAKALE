@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Province / District GDP Analysis — Interactive Maps & Reports</title>
+  <link rel="stylesheet" href="css/style.css?v=2">
+  <script src="js/lang.js?v=1" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="inner">
+      <div class="brand">
+        <a href="index.en.html">Province / District GDP Analysis</a>
+      </div>
+      <nav>
+        <a href="harita.en.html" class="cta">Map</a>
+        <a href="#performans">Performance</a>
+        <a href="#siniflar">A/B/C</a>
+        <a href="#ozellik-onemi">Feature importance</a>
+        <a href="#gdp">District GDP</a>
+        <a href="#tablolar">Tables</a>
+        <a href="#korelasyon">Correlations</a>
+        <span class="lang-switch" aria-label="Language selection">
+          <a href="index.html" data-lang="tr">TR</a>
+          <span class="sep">|</span>
+          <a href="index.en.html" data-lang="en">EN</a>
+        </span>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="inner">
+      <h1>GDP Analysis at Province and District Level</h1>
+      <p class="lead">Interactive maps and visual reports aligned with the paper flow: model performance, classification, and feature importance.</p>
+      <p style="margin-top:1rem;font-size:0.875rem;opacity:0.9;">On the live site, datasets are loaded directly. For local testing: run <code>python -m http.server 8888</code> from the <code>web</code> folder and open <strong>http://localhost:8888</strong>.</p>
+    </div>
+  </section>
+
+  <main class="main-content">
+    <section class="content-section" id="harita">
+      <span class="section-label">Map</span>
+      <div class="card">
+        <h2>Interactive map</h2>
+        <p>Explore province-level OOF R², A/B/C performance classes, and feature-importance layers in a single map.</p>
+        <div class="card-actions">
+          <a href="harita.en.html" class="btn-primary">Open the map</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section" id="performans">
+      <span class="section-label">Model performance</span>
+      <div class="card">
+        <h2>Province OOF R² (Grouped CV)</h2>
+        <p>Province-level Out-of-Fold R² values. Selected model: Random Forest.</p>
+        <div class="card-actions">
+          <a href="harita.en.html?layer=oof" class="btn-primary">Show on map</a>
+          <a href="figures/Province_OOF_R2_Rapor_20260309.png" class="btn-secondary" target="_blank" rel="noopener">Static report</a>
+        </div>
+        <div class="figure-wrap">
+          <a href="figures/Province_OOF_R2_Rapor_20260309.png" target="_blank" rel="noopener">
+            <img src="figures/Province_OOF_R2_Rapor_20260309.png" alt="Province OOF R² report" width="800">
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section alt" id="siniflar">
+      <span class="section-label">Classification</span>
+      <div class="card">
+        <h2>Province performance classes (A/B/C)</h2>
+        <p>A: Use as is. B: Moderate regularization (λ=0.2, γ=0.2). C: Strong regularization (λ=0.5, γ=0.4).</p>
+        <div class="card-actions">
+          <a href="harita.en.html?layer=abc" class="btn-primary">Show on map</a>
+          <a href="figures/Province_Performance_Classes_ABC.png" class="btn-secondary" target="_blank" rel="noopener">Static map</a>
+        </div>
+        <div class="figure-wrap">
+          <a href="figures/Province_Performance_Classes_ABC.png" target="_blank" rel="noopener">
+            <img src="figures/Province_Performance_Classes_ABC.png" alt="Province A/B/C classes" width="800">
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section" id="ozellik-onemi">
+      <span class="section-label">Feature importance</span>
+      <div class="card">
+        <h2>Feature-importance composition (province level)</h2>
+        <p>Shares of NDVI, NTL, SENT1, SENT5, Population, and Surface. Use the embedded interactive chart and maps below to inspect values.</p>
+
+        <h3 style="font-size:1rem;margin-top:1.5rem;margin-bottom:0.5rem;">Interactive stacked bar chart</h3>
+        <p style="font-size:0.9rem;color:var(--text-muted);">Six feature shares per province (stacked). Hover to see province name and percentages.</p>
+        <div class="embed-wrap">
+          <div class="embed-title">Feature-importance composition (stacked, normalized)</div>
+          <iframe src="ozellik_onem_cubuk.en.html" title="Stacked bar chart" height="520"></iframe>
+          <div style="padding:0.5rem 0.75rem;"><a href="ozellik_onem_cubuk.en.html" target="_blank" rel="noopener" class="embed-link">Open fullscreen →</a></div>
+        </div>
+
+        <h3 style="font-size:1rem;margin-top:1.5rem;margin-bottom:0.5rem;">Interactive map — pie chart</h3>
+        <p style="font-size:0.9rem;color:var(--text-muted);">Feature shares shown as a pie chart for each province. Click a province for details.</p>
+        <div class="embed-wrap">
+          <div class="embed-title">Türkiye — Province-level feature-importance shares (pie)</div>
+          <iframe src="harita.en.html?layer=importance-pie" title="Pie map" height="450"></iframe>
+          <div style="padding:0.5rem 0.75rem;"><a href="harita.en.html?layer=importance-pie" target="_blank" rel="noopener" class="embed-link">Open fullscreen →</a></div>
+        </div>
+
+        <h3 style="font-size:1rem;margin-top:1.5rem;margin-bottom:0.5rem;">Static figures</h3>
+        <p style="font-size:0.9rem;color:var(--text-muted);">Static versions of the same results.</p>
+        <figure class="flow-figure figure-wrap">
+          <a href="figures/Ozellik_Onem_TekHarita_Tasarim.png" target="_blank" rel="noopener">
+            <img src="figures/Ozellik_Onem_TekHarita_Tasarim.png" alt="Feature importance — pie map" width="800">
+          </a>
+          <figcaption>Feature importance — single map (pie)</figcaption>
+        </figure>
+        <figure class="flow-figure figure-wrap">
+          <a href="figures/Ozellik_Onem_6_Panel_Harita.png" target="_blank" rel="noopener">
+            <img src="figures/Ozellik_Onem_6_Panel_Harita.png" alt="Six-panel maps" width="800">
+          </a>
+          <figcaption>Province-level importance shares (0–1) — six maps</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="content-section alt" id="gdp">
+      <span class="section-label">District GDP</span>
+      <div class="card">
+        <h2>District GDP map (2023)</h2>
+        <p>RF-based district-level GDP allocation. Use the province filter to focus on a single province or the full map; the color scale updates accordingly.</p>
+        <div class="card-actions">
+          <a href="ilce_gdp_harita.en.html" class="btn-primary">Open the map</a>
+          <a href="figures/District_GDP_Map_2023.png" class="btn-secondary" target="_blank" rel="noopener">Static figure</a>
+        </div>
+        <div class="figure-wrap">
+          <a href="ilce_gdp_harita.en.html">
+            <img src="figures/District_GDP_Map_2023.png" alt="District GDP map" width="800">
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section alt" id="tablolar">
+      <span class="section-label">Tables</span>
+      <div class="card">
+        <h2>Tables</h2>
+        <p>Numerical results for model comparison and robustness variants. Metric definitions and table intent are summarized below.</p>
+
+        <h3 class="table-caption">Table 1. Grouped cross-validation performance by model type</h3>
+        <div class="table-wrap table-card">
+          <table class="data-table data-table--striped">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Type</th>
+                <th class="num">N (provinces)</th>
+                <th class="num">N (districts)</th>
+                <th class="num">Features</th>
+                <th class="num">CV R²</th>
+                <th class="num">CV MSE</th>
+                <th class="num">CV MAE</th>
+                <th>Selected</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>ElasticNet</td><td>Linear</td><td class="num">81</td><td class="num">973</td><td class="num">6</td><td class="num">0.458</td><td class="num">0.331</td><td class="num">0.303</td><td>—</td></tr>
+              <tr><td>SVR</td><td>Kernel</td><td class="num">81</td><td class="num">973</td><td class="num">6</td><td class="num">0.448</td><td class="num">0.337</td><td class="num">0.285</td><td>—</td></tr>
+              <tr><td>CatBoost</td><td>Boosting</td><td class="num">81</td><td class="num">973</td><td class="num">6</td><td class="num">0.557</td><td class="num">0.270</td><td class="num">0.240</td><td>—</td></tr>
+              <tr class="row-selected"><td><strong>RF</strong></td><td>Bagging</td><td class="num">81</td><td class="num">973</td><td class="num">6</td><td class="num num--best">0.562</td><td class="num num--best">0.267</td><td class="num num--best">0.244</td><td><span class="badge badge--success">Yes</span></td></tr>
+              <tr><td>XGBoost</td><td>Boosting</td><td class="num">81</td><td class="num">973</td><td class="num">6</td><td class="num">0.516</td><td class="num">0.295</td><td class="num">0.259</td><td>—</td></tr>
+              <tr><td>LightGBM</td><td>Boosting</td><td class="num">81</td><td class="num">973</td><td class="num">6</td><td class="num">0.537</td><td class="num">0.283</td><td class="num">0.253</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-note">
+          <strong>Metrics:</strong> CV R² = R² computed via grouped cross-validation (grouped by province); CV MSE = mean squared error; CV MAE = mean absolute error. Higher R² and lower MSE/MAE are preferred.<br>
+          <strong>Purpose:</strong> Six model families are compared on the same dataset and feature set. Random Forest (RF) is selected with the highest CV R² (0.562) and the lowest CV MSE/MAE; subsequent district-level GDP allocation is reported using RF.
+        </div>
+        <div class="table-eval">
+          <strong>Brief takeaway:</strong>
+          <ul>
+            <li>RF slightly outperforms CatBoost and LightGBM in CV R², while linear models (ElasticNet, SVR) perform substantially worse.</li>
+            <li>RF also achieves the best MSE and MAE, indicating lower prediction error.</li>
+            <li>Grouped CV reduces leakage risk by keeping provinces separated across folds.</li>
+          </ul>
+        </div>
+
+        <h3 class="table-caption">Table 2. Selected model summary (RF)</h3>
+        <div class="table-wrap table-card">
+          <table class="data-table data-table--summary">
+            <thead>
+              <tr>
+                <th>N (provinces)</th>
+                <th>N (districts)</th>
+                <th>N (features)</th>
+                <th class="num">CV R²</th>
+                <th class="num">CV MSE</th>
+                <th class="num">CV MAE</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="row-highlight"><td class="num">81</td><td class="num">973</td><td class="num">6</td><td class="num">0.562</td><td class="num">0.267</td><td class="num">0.244</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-note">
+          <strong>Metrics:</strong> Sample sizes (81 provinces, 973 districts) and feature count (6) are fixed; values summarize the RF results under grouped CV.<br>
+          <strong>Purpose:</strong> A one-row overview of the final setup used in the paper.
+        </div>
+        <div class="table-eval">
+          <strong>Brief takeaway:</strong>
+          <ul>
+            <li>R² ≈ 0.56 indicates moderate explanatory power at province-level grouped CV; remaining variance may reflect within-province structure and measurement uncertainty.</li>
+            <li>MSE (0.267) and MAE (0.244) indicate acceptable error magnitudes given the target scale.</li>
+          </ul>
+        </div>
+
+        <h3 class="table-caption">Table 3. Robustness variants — JS and L1 distance</h3>
+        <div class="table-wrap table-card">
+          <table class="data-table data-table--striped">
+            <thead>
+              <tr>
+                <th>variant</th>
+                <th class="num">JS_mean</th>
+                <th class="num">JS_median</th>
+                <th class="num">JS_max</th>
+                <th class="num">L1_mean</th>
+                <th class="num">n_province</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>GAM_minus</td><td class="num">2.61E-06</td><td class="num">8.10E-07</td><td class="num">3.99E-05</td><td class="num">0.0027</td><td class="num">81</td></tr>
+              <tr><td>GAM_plus</td><td class="num">2.57E-06</td><td class="num">8.72E-07</td><td class="num">3.97E-05</td><td class="num">0.0027</td><td class="num">81</td></tr>
+              <tr><td>LAM_minus</td><td class="num">2.02E-06</td><td class="num">7.67E-07</td><td class="num">2.10E-05</td><td class="num">0.0025</td><td class="num">81</td></tr>
+              <tr><td>LAM_plus</td><td class="num">1.96E-06</td><td class="num">8.40E-07</td><td class="num">2.22E-05</td><td class="num">0.0025</td><td class="num">81</td></tr>
+              <tr><td>THR_Aminus</td><td class="num">9.37E-06</td><td class="num">0</td><td class="num">3.32E-04</td><td class="num">0.0015</td><td class="num">81</td></tr>
+              <tr><td>THR_Aplus</td><td class="num">1.62E-05</td><td class="num">0</td><td class="num">1.15E-03</td><td class="num">0.0016</td><td class="num">81</td></tr>
+              <tr class="row-highlight"><td><strong>THR_Bminus</strong></td><td class="num num--best">3.54E-08</td><td class="num num--best">0</td><td class="num num--best">2.87E-06</td><td class="num num--best">0.0000</td><td class="num">81</td></tr>
+              <tr><td>THR_Bplus</td><td class="num">2.04E-06</td><td class="num">0</td><td class="num">1.45E-04</td><td class="num">0.0005</td><td class="num">81</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-note">
+          <strong>Metrics:</strong> JS = Jensen–Shannon divergence (difference from reference feature-importance distribution); L1_mean = mean L1 distance; lower values indicate closer agreement with the reference distribution.<br>
+          <strong>Purpose:</strong> Quantify how feature-importance shares change under gamma/lambda (GAM/LAM) and threshold (THR) perturbations. THR_Bminus is the most stable variant with minimal JS and L1.
+        </div>
+        <div class="table-eval">
+          <strong>Brief takeaway:</strong>
+          <ul>
+            <li>THR_Bminus is closest to the reference (JS_mean ≈ 3.5e-08; L1_mean = 0).</li>
+            <li>THR_Aplus yields the largest deviation (JS_max 1.15e-03), indicating A-class threshold changes shift feature importance more.</li>
+            <li>GAM/LAM variants remain close to each other, suggesting stability within a reasonable parameter range.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section" id="korelasyon">
+      <span class="section-label">Correlations</span>
+      <div class="card">
+        <h2>GDP vs. SES and RWI (2023)</h2>
+        <p>Relationship between district GDP and socioeconomic score (SES) / relative wealth index (RWI).</p>
+        <div class="figure-grid">
+          <div class="figure-wrap">
+            <a href="figures/GDP_vs_SES_2023.png" target="_blank" rel="noopener">
+              <img src="figures/GDP_vs_SES_2023.png" alt="GDP vs SES" width="400">
+            </a>
+          </div>
+          <div class="figure-wrap">
+            <a href="figures/GDP_vs_RWI_2023.png" target="_blank" rel="noopener">
+              <img src="figures/GDP_vs_RWI_2023.png" alt="GDP vs RWI" width="400">
+            </a>
+          </div>
+        </div>
+
+        <h3 style="font-size:1rem;margin-top:1.5rem;margin-bottom:0.5rem;">Empirical validation of SEDI’s core assumption (NUTS-3)</h3>
+        <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:0.75rem;">
+          Purpose: test whether the SEDI distribution mirrors macroeconomic reality using official <strong>GDP per capita</strong> (development density), rather than total GDP (population-confounded).
+        </p>
+        <figure class="flow-figure figure-wrap">
+          <a href="figures/SEDI_vs_GDPpc_2011_2017_2024.png" target="_blank" rel="noopener">
+            <img src="figures/SEDI_vs_GDPpc_2011_2017_2024.png" alt="SEDI vs GDP per capita: 2011, 2017, and 2024/25 validation" width="900">
+          </a>
+          <figcaption>
+            Province-level SEDI–GDP per capita correlation: 2011 <strong>r=0.887</strong> (R²=0.787), 2017 <strong>r=0.882</strong> (R²=0.779), 2024/25 <strong>r=0.886</strong> (R²=0.785).
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="inner">
+      To refresh datasets, run <code>python export_geojson_for_web.py</code> at the project root.
+      Optional Excel path: <code>python export_geojson_for_web.py "path\\report.xlsx"</code><br>
+      <strong>If the map/data is blank:</strong> Open via a server or live URL (not file://). Hard refresh with Ctrl+Shift+R if needed.
+    </div>
+  </footer>
+</body>
+</html>
+

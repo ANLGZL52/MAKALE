@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>District GDP Map (2023) — Interactive</title>
+  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/lang.js?v=1" defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    #map { width: 100%; height: calc(100vh - 52px); position: relative; }
+    .leaflet-popup-content { margin: 10px 14px; min-width: 160px; font-size: 13px; }
+    .site-header--compact .inner { padding: 0.5rem 1rem; }
+    .control-panel {
+      position: absolute; top: 58px; left: 10px; z-index: 1000;
+      background: rgba(255,255,255,0.96); padding: 12px 14px; border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(15,23,42,0.12); font-size: 12px;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif; max-height: 70vh; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .control-panel h4 { margin: 0 0 8px; font-size: 13px; }
+    .control-panel select { width: 100%; min-height: 120px; margin-bottom: 8px; font-size: 11px; }
+    .control-panel .btn-wrap { display: flex; gap: 6px; margin-top: 4px; }
+    .control-panel button { padding: 4px 10px; font-size: 11px; cursor: pointer; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; }
+    .control-panel button:hover { background: #e2e8f0; }
+    .legend-panel {
+      position: absolute; bottom: 30px; right: 10px; z-index: 1000;
+      background: rgba(255,255,255,0.96); padding: 10px 12px; border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(15,23,42,0.12); font-size: 11px;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif; min-width: 100px;
+    }
+    .legend-panel h4 { margin: 0 0 6px; font-size: 12px; }
+    .legend-gdp-bar {
+      width: 14px; min-height: 100px; border-radius: 4px; margin-top: 4px;
+      background: linear-gradient(to top, #253494 0%, #2c7fb8 25%, #41b6c4 50%, #7fcdbb 75%, #c7e9b4 90%, #ffffcc 100%);
+    }
+    .legend-gdp-labels { font-size: 10px; color: #475569; margin-top: 4px; }
+    .data-error-msg {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      z-index: 2000; background: #fff; padding: 1.25rem 1.5rem; border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2); max-width: 420px; font-size: 13px;
+      line-height: 1.55; color: #334155; display: none; border: 1px solid #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header site-header--compact">
+    <div class="inner">
+      <div class="brand"><a href="index.en.html">Province / District GDP Analysis</a></div>
+      <nav>
+        <a href="index.en.html">Home</a>
+        <a href="harita.en.html">Province map</a>
+        <span class="lang-switch" aria-label="Language selection">
+          <a href="ilce_gdp_harita.html" data-lang="tr">TR</a>
+          <span class="sep">|</span>
+          <a href="ilce_gdp_harita.en.html" data-lang="en">EN</a>
+        </span>
+      </nav>
+    </div>
+  </header>
+  <div id="map">
+    <div class="control-panel" id="controlPanel" style="display:none;">
+      <h4>Province filter</h4>
+      <select id="ilSelect" multiple></select>
+      <div class="btn-wrap">
+        <button type="button" id="btnSelectAll">Select all</button>
+        <button type="button" id="btnClear">Clear</button>
+      </div>
+    </div>
+    <div id="dataError" class="data-error-msg" style="display:none;"></div>
+  </div>
+  <div class="legend-panel" id="legendPanel">
+    <h4>GDP (x10³)</h4>
+    <div class="legend-gdp-bar"></div>
+    <div class="legend-gdp-labels" id="legendLabels">—</div>
+  </div>
+
+  <script>
+(function () {
+  var DATA_VERSION = "v=5";
+  var map = L.map("map").setView([39.0, 35.0], 5.5);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map);
+
+  var allFeatures = [];
+  var ilList = [];
+  var geoJsonLayer = null;
+  var currentMin = 0, currentMax = 1;
+
+  function checkOrigin() {
+    var isFile = typeof window !== "undefined" && window.location && window.location.protocol === "file:";
+    if (isFile && document.getElementById("dataError")) {
+      document.getElementById("dataError").innerHTML = "<strong>Wrong launch</strong><br><br>This page was opened as file://. Data will not load. Please open via http/https or use the live site.";
+      document.getElementById("dataError").style.display = "block";
+      return true;
+    }
+    return false;
+  }
+
+  function getIlFromFeature(f) {
+    var p = f.properties || {};
+    return (p.adm1_name != null && p.adm1_name !== "") ? String(p.adm1_name).trim() : (p.IL || "");
+  }
+
+  function getGdpValue(f) {
+    var p = f.properties || {};
+    var v = NaN;
+    if (p.GDP_x1000 != null && p.GDP_x1000 !== "") v = parseFloat(p.GDP_x1000);
+    else if (p.GDP != null && p.GDP !== "") v = parseFloat(p.GDP) / 1000;
+    else if (p.GDP_ILCE_EST_STAB != null && p.GDP_ILCE_EST_STAB !== "") v = parseFloat(p.GDP_ILCE_EST_STAB) / 1000;
+    else if (p.GDP_ILCE_EST != null && p.GDP_ILCE_EST !== "") v = parseFloat(p.GDP_ILCE_EST) / 1000;
+    return isNaN(v) ? null : v;
+  }
+
+  function interpolateHex(a, b, t) {
+    var ah = parseInt(a.slice(1), 16), ar = (ah >> 16) & 0xff, ag = (ah >> 8) & 0xff, ab = ah & 0xff;
+    var bh = parseInt(b.slice(1), 16), br = (bh >> 16) & 0xff, bg = (bh >> 8) & 0xff, bb = bh & 0xff;
+    var r = Math.round(ar + (br - ar) * t);
+    var g = Math.round(ag + (bg - ag) * t);
+    var b_ = Math.round(ab + (bb - ab) * t);
+    return "#" + (1 << 24 | r << 16 | g << 8 | b_).toString(16).slice(1);
+  }
+
+  var GDP_COLORS = ["#ffffcc", "#c7e9b4", "#7fcdbb", "#41b6c4", "#2c7fb8", "#253494"];
+  function gdpColor(value, minVal, maxVal) {
+    if (value == null || minVal == null || maxVal == null || maxVal <= minVal) return "#e2e8f0";
+    var t = Math.max(0, Math.min(1, (value - minVal) / (maxVal - minVal)));
+    var i = t * (GDP_COLORS.length - 1);
+    var i0 = Math.floor(i);
+    var i1 = Math.min(i0 + 1, GDP_COLORS.length - 1);
+    var t2 = i - i0;
+    return interpolateHex(GDP_COLORS[i0], GDP_COLORS[i1], t2);
+  }
+
+  function getGdpValueFromProps(props) {
+    if (props.GDP_x1000 != null && props.GDP_x1000 !== "") return parseFloat(props.GDP_x1000);
+    if (props.GDP != null && props.GDP !== "") return parseFloat(props.GDP) / 1000;
+    if (props.GDP_ILCE_EST_STAB != null && props.GDP_ILCE_EST_STAB !== "") return parseFloat(props.GDP_ILCE_EST_STAB) / 1000;
+    if (props.GDP_ILCE_EST != null && props.GDP_ILCE_EST !== "") return parseFloat(props.GDP_ILCE_EST) / 1000;
+    return null;
+  }
+
+  function styleFn(props, minVal, maxVal) {
+    var v = getGdpValueFromProps(props);
+    return { fillColor: gdpColor(v, minVal, maxVal), weight: 0.6, opacity: 1, fillOpacity: 0.85, color: "#94a3b8" };
+  }
+
+  function popupContent(props) {
+    var il = (props.adm1_name != null && props.adm1_name !== "") ? props.adm1_name : (props.IL || "—");
+    var ilce = (props.adm2_name != null && props.adm2_name !== "") ? props.adm2_name : (props.ILCE || "—");
+    var gdpVal = getGdpValueFromProps(props);
+    var gdp = gdpVal != null ? gdpVal.toFixed(2) : "—";
+    return "<b>" + il + " / " + ilce + "</b><br>GDP (x10³): " + gdp;
+  }
+
+  function getSelectedIls() {
+    var sel = document.getElementById("ilSelect");
+    if (!sel) return [];
+    return [].slice.call(sel.selectedOptions).map(function (o) { return o.value; });
+  }
+
+  function applyFilter() {
+    var selected = getSelectedIls();
+    var filtered = selected.length === 0 ? allFeatures : allFeatures.filter(function (f) { return selected.indexOf(getIlFromFeature(f)) >= 0; });
+
+    if (filtered.length === 0) {
+      if (geoJsonLayer) { map.removeLayer(geoJsonLayer); geoJsonLayer = null; }
+      document.getElementById("legendLabels").textContent = "No data";
+      return;
+    }
+
+    var values = filtered.map(function (f) { return getGdpValue(f); }).filter(function (v) { return v != null; });
+    var minVal = values.length ? Math.min.apply(null, values) : 0;
+    var maxVal = values.length ? Math.max.apply(null, values) : 1;
+    if (maxVal <= minVal) maxVal = minVal + 0.01;
+    currentMin = minVal;
+    currentMax = maxVal;
+
+    var fc = { type: "FeatureCollection", features: filtered };
+    var style = function (f) { return styleFn(f.properties || {}, currentMin, currentMax); };
+    var onEach = function (f, layer) { layer.bindPopup(popupContent(f.properties || {})); };
+
+    if (geoJsonLayer) map.removeLayer(geoJsonLayer);
+    geoJsonLayer = L.geoJSON(fc, { style: style, onEachFeature: onEach });
+    geoJsonLayer.addTo(map);
+
+    var bounds = geoJsonLayer.getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20], maxZoom: 10 });
+
+    document.getElementById("legendLabels").textContent = currentMax.toFixed(2) + " (top)\n" + currentMin.toFixed(2) + " (bottom)";
+  }
+
+  function fillIlSelect() {
+    var sel = document.getElementById("ilSelect");
+    if (!sel) return;
+    sel.innerHTML = "";
+    ilList.forEach(function (il) {
+      var opt = document.createElement("option");
+      opt.value = il;
+      opt.textContent = il;
+      opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function loadData() {
+    if (checkOrigin()) return;
+    var url = "data/ilce_gdp.geojson?" + DATA_VERSION;
+    fetch(url)
+      .then(function (r) { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.json(); })
+      .then(function (geojson) {
+        var features = geojson && geojson.features;
+        if (!features || features.length === 0) throw new Error("Empty data");
+        allFeatures = features;
+        var ilSet = {};
+        features.forEach(function (f) { var il = getIlFromFeature(f); if (il) ilSet[il] = true; });
+        ilList = Object.keys(ilSet).sort();
+        fillIlSelect();
+        document.getElementById("controlPanel").style.display = "block";
+        applyFilter();
+      })
+      .catch(function (err) {
+        console.warn("ilce_gdp.geojson failed", err);
+        var el = document.getElementById("dataError");
+        if (el) {
+          el.innerHTML = "<strong>District GDP data could not be loaded</strong><br><br>" +
+            "1) The Excel report must contain DISTRICT_GDP_STAB or DISTRICT_GDP sheet.<br>" +
+            "2) District shapefile must exist in the project.<br>" +
+            "3) Generate <code>web/data/ilce_gdp.geojson</code> via <code>python export_geojson_for_web.py</code>.<br><br>" +
+            "Open via a server or the live site (do not use file://).";
+          el.style.display = "block";
+        }
+      });
+  }
+
+  document.getElementById("btnSelectAll").addEventListener("click", function () {
+    var sel = document.getElementById("ilSelect");
+    if (sel) for (var i = 0; i < sel.options.length; i++) sel.options[i].selected = true;
+    applyFilter();
+  });
+  document.getElementById("btnClear").addEventListener("click", function () {
+    var sel = document.getElementById("ilSelect");
+    if (sel) for (var i = 0; i < sel.options.length; i++) sel.options[i].selected = false;
+    applyFilter();
+  });
+  document.getElementById("ilSelect").addEventListener("change", applyFilter);
+
+  loadData();
+})();
+  </script>
+</body>
+</html>
+

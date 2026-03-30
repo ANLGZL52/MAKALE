@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Özellik önemi bileşimi (il bazında) — Stacked bar</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="js/lang.js?v=1" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
   <style>
     .chart-wrap { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
@@ -17,6 +18,11 @@
 <body>
   <div class="chart-wrap">
     <a href="index.html#ozellik-onemi" class="back-link">← Özellik önemi sayfasına dön</a>
+    <span class="lang-switch" style="margin-left:0.5rem;border-left:none;padding-left:0;" aria-label="Dil seçimi">
+      <a href="ozellik_onem_cubuk.html" data-lang="tr">TR</a>
+      <span class="sep">|</span>
+      <a href="ozellik_onem_cubuk.en.html" data-lang="en">EN</a>
+    </span>
     <h1>Özellik önemi bileşimi (il bazında) — Stacked, normalize</h1>
     <p>Her il için 6 özelliğin payı (toplam 1). Üzerine gelince değerleri görürsünüz. Seçilen model: Random Forest.</p>
     <canvas id="barChart"></canvas>
